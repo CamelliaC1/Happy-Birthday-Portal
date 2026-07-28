@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Poster Generator</title>
+<style>
+body{margin:0;font-family:system-ui,Arial;background:#120028;color:#fff}
+.bar,.templates{display:flex;gap:10px;padding:12px;flex-wrap:wrap;align-items:center;justify-content:center}
+input[type=text],button{font-size:16px;padding:10px;border:none;border-radius:10px;background:#2f085a;color:#fff}
+.btn{background:#ffa500;color:#230044;font-weight:700;cursor:pointer}
+.stage{display:grid;place-items:center;padding:10px}
+canvas{width:min(94vw,420px);height:calc(min(94vw,420px)*1920/1080);border-radius:14px;background:#0d001a;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+
+<div class="bar">
+<button class="btn" id="btnCamera">Take Photo</button>
+<button class="btn" id="btnGallery">Upload From Gallery</button>
+<input id="inputCamera" type="file" accept="image/*" capture="environment" hidden>
+<input id="inputGallery" type="file" accept="image/*" hidden>
+<label>Name <input id="nameInput" type="text" placeholder="Type name (optional)"></label>
+<button class="btn" id="saveBtn">Download</button>
+</div>
+
+<div class="templates">
+<button class="btn templateBtn" data-template="3.png">Template 1</button>
+<button class="btn templateBtn" data-template="5.png">Template 2</button>
+</div>
+
+<div class="stage"><canvas id="cv" width="1080" height="1920"></canvas></div>
+
+<script>
+(()=>{
+const W=1080,H=1920,CX=540,CY=960,R=260,NAME_Y=CY+R+90,NAME_FONT_PX=50;
+const cv=cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const nameInput=document.getElementById("nameInput");
+let posterImg=null,photoImg=null,currentPoster="3.png";
+
+function loadImage(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});}
+async function loadPoster(){posterImg=await loadImage(currentPoster);draw();}
+
+function draw(){
+if(posterImg)ctx.drawImage(posterImg,0,0,W,H);
+if(photoImg){
+ctx.save();ctx.beginPath();ctx.rect(CX-R,CY-R,2*R,2*R);ctx.clip();
+const bw=2*R,bh=2*R,a=photoImg.width/photoImg.height,ab=bw/bh;
+let dw,dh;if(a>ab){dh=bh;dw=dh*a;}else{dw=bw;dh=dw/a;}
+ctx.drawImage(photoImg,CX-dw/2,CY-dh/2,dw,dh);ctx.restore();}
+ctx.lineWidth=8;ctx.strokeStyle="#E0B0FF";ctx.strokeRect(CX-R,CY-R,2*R,2*R);
+const name=nameInput.value.trim();
+if(name){ctx.font=`${NAME_FONT_PX}px Georgia`;ctx.fillStyle="#000000";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(name,W/2,NAME_Y);}
+}
+document.getElementById("btnCamera").onclick=()=>inputCamera.click();
+document.getElementById("btnGallery").onclick=()=>inputGallery.click();
+async function handle(file){
+if(!file){photoImg=null;draw();return;}
+const fr=new FileReader();
+fr.onload=async e=>{photoImg=await loadImage(e.target.result);draw();};
+fr.readAsDataURL(file);
+}
+inputCamera.onchange=()=>handle(inputCamera.files[0]);
+inputGallery.onchange=()=>handle(inputGallery.files[0]);
+nameInput.oninput=draw;
+document.getElementById("saveBtn").onclick=()=>{
+const a=document.createElement("a");
+a.download="poster.png";a.href=cv.toDataURL("image/png");a.click();
+};
+document.querySelectorAll(".templateBtn").forEach(b=>b.onclick=async()=>{currentPoster=b.dataset.template;await loadPoster();});
+loadPoster();
+})();
+</script>
+</body>
+</html>
